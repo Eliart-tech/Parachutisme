@@ -85,7 +85,7 @@ option { background: var(--fond); color: var(--texte); }
 .phrase > p { color: var(--second); max-width: 80ch; }
 .phrase h1 + p { margin-top: 10px; }
 .phrase .alerte { color: var(--texte); font-weight: 600; }
-.alerte button { text-decoration: underline; text-underline-offset: 3px; margin-left: 8px; }
+.alerte button { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Le feu de porte */
 .feu-bloc { grid-area: feu; }
