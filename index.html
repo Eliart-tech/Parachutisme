@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feu vert, météo de saut en direct</title>
+<meta name="description" content="Où et quand sauter : vent, nuages, pluie, visibilité, jour et ouverture des centres de parachutisme d'Europe et de Dubaï, en direct.">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com https://metar.vatsim.net https://mesonet.agron.iastate.edu https://api.rainviewer.com; img-src 'self' data: https://*.rainviewer.com; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/leaflet/leaflet.js" defer></script>
+<script src="js/app.js" type="module"></script>
+</head>
+<body>
+<a class="evitement" href="#liste">Aller à la liste des centres</a>
+
+<div class="ecran">
+<header class="tete">
+  <p class="marque">
+    <svg viewBox="0 0 44 18" width="44" height="18" aria-hidden="true"><rect class="b" width="44" height="18" rx="2"/><circle class="v" cx="9" cy="9" r="4.5"/><circle class="a" cx="22" cy="9" r="4.5"/><circle class="r" cx="35" cy="9" r="4.5"/></svg>
+    Feu vert
+  </p>
+  <div class="reglages">
+    <button type="button" class="deplier" id="deplier" aria-expanded="false" aria-controls="champs"><span id="resume">Réglages</span> <span class="lien">Modifier</span></button>
+    <div class="champs" id="champs">
+      <fieldset class="choix" id="profil">
+        <legend class="cache">Ton niveau</legend>
+        <label><input type="radio" name="profil" value="eleve"><span>Élève</span></label>
+        <label><input type="radio" name="profil" value="brevete"><span>Breveté</span></label>
+        <label><input type="radio" name="profil" value="tandem"><span>Tandem</span></label>
+      </fieldset>
+      <div class="reglage" role="group" aria-label="Vent maximum">
+        <span>Vent max</span>
+        <button type="button" class="pas" data-pas="-1" aria-label="Baisser le vent maximum">&#8722;</button>
+        <output id="ventmax">11 m/s</output>
+        <button type="button" class="pas" data-pas="1" aria-label="Monter le vent maximum">+</button>
+      </div>
+      <label class="reglage">Sortie mini
+        <select id="hauteur">
+          <option value="1000">1 000 m</option><option value="1500">1 500 m</option><option value="2000">2 000 m</option>
+          <option value="3000">3 000 m</option><option value="4000">4 000 m</option>
+        </select>
+      </label>
+      <fieldset class="choix" id="unite">
+        <legend class="cache">Unité de vent</legend>
+        <label><input type="radio" name="unite" value="ms"><span>m/s</span></label>
+        <label><input type="radio" name="unite" value="kt"><span>kt</span></label>
+        <label><input type="radio" name="unite" value="kmh"><span>km/h</span></label>
+      </fieldset>
+      <label class="coche"><input type="checkbox" id="ignorer"><span>Ignorer les jours d'ouverture</span></label>
+    </div>
+  </div>
+</header>
+
+<main class="tableau">
+  <section class="phrase">
+    <h1 id="phrase" aria-live="polite">Lecture de la météo</h1>
+    <p id="sousphrase"></p>
+    <p id="fraicheur"></p>
+    <p class="alerte" id="alerte" role="status" hidden></p>
+  </section>
+
+  <section class="feu-bloc" aria-label="Compteurs, un appui filtre la carte et la liste">
+    <div class="feu" id="feu">
+      <button type="button" data-lampe="go" aria-pressed="false"><i class="verre go"></i><b>0</b><span>Feu vert</span></button>
+      <button type="button" data-lampe="limite" aria-pressed="false"><i class="verre limite"></i><b>0</b><span>Limite</span></button>
+      <button type="button" data-lampe="non" aria-pressed="false"><i class="verre non"></i><b>0</b><span>Non</span></button>
+    </div>
+    <p class="reste" id="reste"></p>
+  </section>
+
+  <section class="carte-bloc" aria-label="Carte des centres">
+    <div class="commandes">
+      <label>Carte par <select id="couleur">
+        <option value="verdict">verdict</option><option value="vent">vent au sol</option><option value="rafale">rafales</option>
+        <option value="plafond">nuages</option><option value="pluie">pluie</option><option value="visibilite">visibilité</option>
+        <option value="ventHaut">vent à 4&#8239;000&#8239;m</option><option value="froid">froid à 4&#8239;000&#8239;m</option>
+      </select></label>
+      <span class="vues">
+        <button type="button" data-vue="europe">Europe</button><button type="button" data-vue="france">France</button><button type="button" data-vue="dubai">Dubaï</button><button type="button" id="moi">Autour de moi</button>
+      </span>
+      <label class="coche"><input type="checkbox" id="radar"><span>Radar de pluie</span></label>
+    </div>
+    <div class="cadre">
+      <div id="carte"></div>
+      <div class="medaillon"><div id="medaillon"></div><button type="button" data-vue="dubai">Dubaï</button></div>
+    </div>
+    <p class="legende" id="legende"></p>
+  </section>
+
+  <section class="frise-bloc" aria-labelledby="titre-frise">
+    <div class="ligne-titre"><h2 id="titre-frise">Combien de centres, heure par heure</h2>
+      <p class="cles"><span><i class="go"></i>feu vert</span><span><i class="averifier"></i>ouverture à vérifier</span><span><i class="limite"></i>limite</span></p></div>
+    <div class="defile" id="defile"><div class="frise" id="frise" role="slider" tabindex="0" aria-label="Heure affichée"></div></div>
+    <p class="info"><span id="info"></span> <button type="button" id="maintenant" hidden>Revenir à maintenant</button></p>
+  </section>
+
+  <section class="liste-bloc" id="liste" tabindex="-1" aria-label="Liste des centres">
+    <div class="filtres">
+      <input type="search" id="recherche" placeholder="Centre, ville, pays" aria-label="Chercher un centre, une ville ou un pays" autocomplete="off">
+      <select id="pays" aria-label="Pays"><option value="">Tous les pays</option></select>
+      <select id="tri" aria-label="Trier">
+        <option value="meilleur">Le plus tôt</option><option value="vertes">Le plus d'heures vertes</option><option value="vent">Le moins de vent</option>
+        <option value="km">Le plus proche</option><option value="nom">Par nom</option>
+      </select>
+      <select id="rayon" aria-label="Rayon autour de toi" hidden><option value="">Tout rayon</option><option value="100">100 km</option><option value="200">200 km</option><option value="300">300 km</option><option value="500">500 km</option><option value="1000">1 000 km</option></select>
+      <div class="coches">
+        <label class="coche"><input type="checkbox" data-filtre="pac"><span>PAC</span></label>
+        <label class="coche"><input type="checkbox" data-filtre="tandem"><span>Tandem</span></label>
+        <label class="coche"><input type="checkbox" data-filtre="haut"><span>4 000 m</span></label>
+        <label class="coche"><input type="checkbox" data-filtre="publie"><span>Calendrier publié</span></label>
+        <label class="coche"><input type="checkbox" data-filtre="suivis"><span>Suivis</span></label>
+      </div>
+    </div>
+    <div class="entete"><span id="nombre"></span><span class="jours" id="jours" aria-hidden="true"></span></div>
+    <ul class="lignes" id="lignes"></ul>
+    <button type="button" class="plus" id="plus" hidden></button>
+  </section>
+
+  <article class="fiche" id="fiche" tabindex="-1" hidden></article>
+</main>
+</div>
+
+<section class="methode" aria-labelledby="titre-methode">
+  <h2 id="titre-methode">Comment c'est calculé</h2>
+  <p class="intro">Chaque centre passe neuf contrôles, heure par heure. Le pire décide. Sur place, le directeur technique et le pilote ont toujours le dernier mot.</p>
+  <div class="defile"><table class="regles">
+    <thead><tr><th scope="col">Critère</th><th scope="col">Feu vert</th><th scope="col">Limite</th><th scope="col">Non</th><th scope="col">D'où vient le seuil</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Vent au sol et rafales</th><td>jusqu'à 80 % de ta limite</td><td>de 80 à 100 %</td><td>au-dessus</td><td>Élève 7 m/s, breveté et tandem 11 m/s : <a href="https://paramag.fr/wp-content/uploads/2026/04/Directive-Technique-49-modifiee-27-mars-2026.pdf">FFP</a>. Au Royaume-Uni 15 et 20 nœuds : <a href="https://skydivetilstock.co.uk/wp-content/uploads/2026/08/Operations-Manual-June-2026.pdf">British Skydiving</a>. En Allemagne 8 m/s pour les élèves : <a href="https://dfv.aero/downloads/AHB_Teil_I_Version_9_.pdf">DFV</a>. La règle du pays s'applique si elle est plus stricte que la tienne.</td></tr>
+      <tr><th scope="row">Nuages</th><td>rien sous l'altitude de largage</td><td>largage plus bas possible, ou nuages épars</td><td>base sous ta sortie mini</td><td>3&#8239;000&#8239;m pour un tandem ou un premier saut PAC : FFP. Le reste dépend de ton réglage.</td></tr>
+      <tr><th scope="row">Pluie, neige, orage</th><td>sec</td><td>quelques gouttes</td><td>dès 0,2 mm par heure, ou orage</td><td>Repère d'usage</td></tr>
+      <tr><th scope="row">Visibilité</th><td>8 km ou plus</td><td>de 5 à 8 km</td><td>moins de 5 km, ou brouillard</td><td>5 km : British Skydiving</td></tr>
+      <tr><th scope="row">Vent vers 4&#8239;000&#8239;m</th><td>moins de 50 nœuds</td><td>de 50 à 70 nœuds</td><td>plus de 70 nœuds</td><td>Repère d'usage</td></tr>
+      <tr><th scope="row">Froid vers 4&#8239;000&#8239;m</th><td>au-dessus de &#8722;25 °C</td><td>en dessous</td><td></td><td>Repère d'usage</td></tr>
+      <tr><th scope="row">Jour</th><td>soleil levé</td><td>45 dernières minutes</td><td>nuit</td><td>Calcul du soleil à l'endroit exact</td></tr>
+      <tr><th scope="row">Ouverture</th><td>jour d'ouverture publié</td><td>calendrier non publié, ou Noël et Nouvel An : lampe en anneau</td><td>hors saison, hors jours ou hors horaires</td><td>Site du centre, source dans chaque fiche</td></tr>
+    </tbody>
+  </table></div>
+  <div class="colonnes">
+    <div><h3>Mesuré ou prévu</h3><p>Pour l'heure en cours, l'observation de l'aéroport voisin (METAR) corrige la prévision : elle la remplace à moins de 15 km, et de 15 à 35 km on garde le pire des deux. Pour les heures suivantes, tout vient des prévisions Open-Meteo. Au-delà de trois jours, prends-les comme une tendance.</p></div>
+    <div><h3>La hauteur des nuages</h3><p>Aucune prévision gratuite ne donne la base des nuages. Elle est estimée par l'écart entre la température et le point de rosée. Contrôle du 23 décembre 2026 sur 147 aéroports : 130 m d'écart médian avec la mesure, plutôt trop bas que trop haut.</p></div>
+    <div><h3>Ce que l'outil ne voit pas</h3><p>NOTAM, avion en maintenance, planning complet, jours fériés (hors Noël et Nouvel An), fermeture de dernière minute. Les horaires sont ceux publiés par les centres : appelle avant de prendre la route. La Russie, la Biélorussie et l'Ukraine ne sont pas couvertes.</p></div>
+  </div>
+  <p class="sources">Prévisions <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Relevés METAR par <a href="https://metar.vatsim.net/">VATSIM</a>, secours <a href="https://mesonet.agron.iastate.edu/">Iowa State University</a>. Radar <a href="https://www.rainviewer.com/">RainViewer</a>. Carte <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Stations <a href="https://ourairports.com/">OurAirports</a>. Centres : fédérations, sites des centres et <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>
+</section>
+<noscript><p class="alerte">Cette page a besoin de JavaScript pour lire la météo en direct.</p></noscript>
+</body>
+</html>

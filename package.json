@@ -1,0 +1,11 @@
+{
+  "name": "feu-vert",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Où et quand sauter : météo de saut en direct pour les centres de parachutisme d'Europe et de Dubaï.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}
