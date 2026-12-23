@@ -512,7 +512,8 @@ function battement() {
   }
   const perime = (quoi) => etat.maintenant - Math.max(etat.dates[quoi], etat.essais[quoi]) > PERIODES[quoi];
   if (perime('releves')) actualiserReleves();
-  if (perime('previsions')) actualiserPrevisions();
+  // S'il manque des centres, on ne redemande qu'eux au bout de dix minutes.
+  if (etat.erreur ? etat.maintenant - etat.essais.previsions > 10 * MIN : perime('previsions')) actualiserPrevisions();
   if (etat.radar && etat.maintenant - etat.essais.radar > PERIODES.radar) actualiserRadar();
 }
 

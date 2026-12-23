@@ -65,6 +65,7 @@ export async function previsions(centres, { surLot, surProgres, surAttente } = {
   for (let i = 0; i < centres.length; i += LOT) lots.push(centres.slice(i, i + LOT));
   let faits = 0;
   let erreur = null;
+  let quota = null;
   const file = [...lots];
   const ouvrier = async () => {
     while (file.length && !erreur) {
@@ -80,12 +81,13 @@ export async function previsions(centres, { surLot, surProgres, surAttente } = {
         faits += 1;
         surProgres?.(faits, lots.length);
       } catch (e) {
-        erreur = e;
+        // Une panne arrête tout. Un refus de quota est gratuit, et une connexion partagée change parfois d'adresse : on demande la suite.
+        if (e instanceof QuotaAtteint) quota = e; else erreur = e;
       }
     }
   };
   await Promise.all(Array.from({ length: EN_PARALLELE }, ouvrier));
-  if (erreur) throw erreur;
+  if (erreur || quota) throw erreur || quota;
 }
 
 /** Vent et température par niveau de pression pour un seul centre, sur 72 heures. */
